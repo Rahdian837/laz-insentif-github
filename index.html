@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Aplikasi Insentif - LAZ Albahjah Peduli</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .page { display: none; }
+        .page.active { display: block; }
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+        @media print {
+            body > *:not(#app-view) { display: none; }
+            #app-view > *:not(main) { display: none; }
+            main > *:not(#dashboard-page) { display: none; }
+            #dashboard-page > *:not(.dashboard-printable-area) { display: none; }
+            .dashboard-printable-area .laporan-actions { display: none; }
+            .dashboard-printable-area { display: block !important; box-shadow: none !important; border: none !important; }
+            #dashboard-content { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 1rem !important; }
+            .dashboard-card { box-shadow: none !important; border: 1px solid #e5e7eb; break-inside: avoid; }
+            .overflow-x-auto { overflow-x: visible !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 antialiased">
+
+    <!-- AUTH VIEW -->
+    <div id="auth-view" class="flex items-center justify-center min-h-screen">
+        <div class="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-md">
+            <div>
+                <h2 class="text-2xl font-bold text-center text-gray-900">LAZ Albahjah Peduli</h2>
+                <p class="mt-2 text-center text-sm text-gray-600" id="auth-title">Masuk ke akun Anda</p>
+            </div>
+
+            <form id="login-form" class="space-y-6" autocomplete="on">
+                <div>
+                    <label for="login-email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input id="login-email" name="email" type="email" required class="w-full px-3 py-2 mt-1 border rounded-md" />
+                </div>
+                <div>
+                    <label for="login-password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input id="login-password" name="password" type="password" required class="w-full px-3 py-2 mt-1 border rounded-md" />
+                </div>
+                <button id="login-button" type="submit" class="w-full px-4 py-2 text-white bg-blue-600 rounded-md">Masuk</button>
+            </form>
+
+            <form id="register-form" class="space-y-6 hidden" autocomplete="on">
+                <div>
+                    <label for="register-email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input id="register-email" name="email" type="email" required class="w-full px-3 py-2 mt-1 border rounded-md" />
+                </div>
+                <div>
+                    <label for="register-password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input id="register-password" name="password" type="password" required class="w-full px-3 py-2 mt-1 border rounded-md" />
+                </div>
+                <button id="register-button" type="submit" class="w-full px-4 py-2 text-white bg-green-600 rounded-md">Daftar Akun Baru</button>
+            </form>
+
+            <p class="text-sm text-center text-gray-600">
+                <a href="#" id="toggle-auth-mode" class="font-medium text-blue-600">Belum punya akun? Daftar di sini.</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- APP VIEW -->
+    <div id="app-view" class="hidden min-h-screen">
+        <header class="bg-white shadow-md">
+            <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+                <h1 class="text-xl font-bold text-blue-600">LAZ Albahjah - Target Insentif</h1>
+                <nav class="hidden md:flex space-x-4">
+                    <a href="#" data-page="dashboard" class="nav-link px-3 py-2 text-sm">Dashboard</a>
+                    <a href="#" data-page="input" class="nav-link px-3 py-2 text-sm">Input Perolehan</a>
+                    <a href="#" data-page="laporan" class="nav-link px-3 py-2 text-sm">Laporan</a>
+                    <a href="#" data-page="kelola" class="nav-link px-3 py-2 text-sm">Kelola Data</a>
+                </nav>
+                <div class="flex items-center space-x-2">
+                    <button id="logout-button" class="px-3 py-2 text-sm text-red-600 bg-red-100 rounded-md hidden md:inline-flex">
+                        <ion-icon name="log-out-outline" class="mr-1"></ion-icon> Keluar
+                    </button>
+                    <button id="mobile-menu-button" class="md:hidden px-2 py-1 rounded bg-gray-100">
+                        <ion-icon name="menu-outline"></ion-icon>
+                    </button>
+                </div>
+            </div>
+
+            <div id="mobile-menu" class="hidden md:hidden px-3 pb-3">
+                <a href="#" data-page="dashboard" class="mobile-nav-link block px-3 py-2 rounded bg-blue-500 text-white">Dashboard</a>
+                <a href="#" data-page="input" class="mobile-nav-link block px-3 py-2">Input Perolehan</a>
+                <a href="#" data-page="laporan" class="mobile-nav-link block px-3 py-2">Laporan</a>
+                <a href="#" data-page="kelola" class="mobile-nav-link block px-3 py-2">Kelola Data</a>
+                <button id="logout-button-mobile" class="w-full text-left px-3 py-2 text-red-600">Keluar</button>
+            </div>
+        </header>
+
+        <main class="container mx-auto p-4">
+            <!-- Dashboard -->
+            <div id="dashboard-page" class="page active">
+                <div class="dashboard-printable-area">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-semibold">Dashboard & Laporan Insentif</h2>
+                        <div class="flex space-x-2 laporan-actions">
+                            <button id="print-dashboard-btn" class="px-3 py-2 bg-white border rounded">Cetak</button>
+                            <button id="csv-dashboard-btn" class="px-3 py-2 bg-green-600 text-white rounded">CSV</button>
+                            <button id="pdf-dashboard-btn" class="px-3 py-2 bg-red-600 text-white rounded">PDF</button>
+                        </div>
+                    </div>
+
+                    <div class="laporan-actions bg-white p-4 rounded mb-6">
+                        <h3 class="font-medium mb-3">Filter Data</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-sm">Tanggal Mulai</label>
+                                <input id="filter-tanggal-mulai" type="date" class="w-full border px-2 py-1 rounded" />
+                            </div>
+                            <div>
+                                <label class="block text-sm">Tanggal Akhir</label>
+                                <input id="filter-tanggal-akhir" type="date" class="w-full border px-2 py-1 rounded" />
+                            </div>
+                            <div>
+                                <label class="block text-sm">Personil</label>
+                                <select id="filter-personil" class="w-full border px-2 py-1 rounded"><option value="semua">Semua Personil</option></select>
+                            </div>
+                            <div>
+                                <label class="block text-sm">Divisi</label>
+                                <select id="filter-divisi" class="w-full border px-2 py-1 rounded"><option value="semua">Semua Divisi</option></select>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex justify-end space-x-2">
+                            <button id="filter-reset-button" class="px-3 py-2 bg-gray-200 rounded">Reset</button>
+                            <button id="filter-apply-button" class="px-3 py-2 bg-blue-600 text-white rounded">Terapkan Filter</button>
+                        </div>
+                    </div>
+
+                    <div id="dashboard-content" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <p>Memuat data progres...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Perolehan -->
+            <div id="input-page" class="page">
+                <div class="max-w-lg mx-auto bg-white p-6 rounded shadow">
+                    <h2 class="text-2xl font-semibold mb-4">Input Perolehan Harian</h2>
+                    <form id="input-form" class="space-y-4">
+                        <input type="hidden" id="input-id" />
+                        <div>
+                            <label class="block text-sm">Tanggal</label>
+                            <input id="input-tanggal" type="date" required class="w-full border px-2 py-1 rounded" />
+                        </div>
+                        <div>
+                            <label class="block text-sm">Nama Personil</label>
+                            <select id="input-personil" required class="w-full border px-2 py-1 rounded">
+                                <option value="">Pilih personil...</option>
+                            </select>
+                        </div>
+                        <div class="p-3 bg-gray-50 rounded">
+                            <p>Divisi: <span id="info-divisi">...</span></p>
+                            <p>Target Bulanan: <span id="info-target">...</span></p>
+                            <p>Persen Rumus: <span id="info-insentif">...</span></p>
+                        </div>
+                        <div>
+                            <label class="block text-sm">Perolehan Hari Ini (Angka)</label>
+                            <input id="input-perolehan" type="number" min="0" required class="w-full border px-2 py-1 rounded" />
+                        </div>
+                        <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white rounded">Simpan Data</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Laporan -->
+            <div id="laporan-page" class="page">
+                <h2 class="text-2xl font-semibold mb-4">Laporan Perolehan (Data Mentah)</h2>
+                <div class="bg-white rounded shadow overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs">Tanggal</th>
+                                <th class="px-6 py-3 text-left text-xs">Nama Personil</th>
+                                <th class="px-6 py-3 text-left text-xs">Divisi</th>
+                                <th class="px-6 py-3 text-left text-xs">Perolehan</th>
+                                <th class="px-6 py-3 text-center text-xs">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="laporan-table-body" class="bg-white divide-y divide-gray-200">
+                            <tr><td colspan="5" class="p-4 text-center text-gray-500">Memuat data laporan...</td></tr>
+                        </tbody>
+                        <tfoot class="bg-gray-50">
+                            <tr>
+                                <td colspan="3" class="px-6 py-3 text-right font-bold">TOTAL PEROLEHAN (SESUAI FILTER)</td>
+                                <td id="laporan-total" class="px-6 py-3 font-bold">Rp 0</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Kelola Data -->
+            <div id="kelola-page" class="page">
+                <h2 class="text-2xl font-semibold mb-4">Kelola Data Personil & Target</h2>
+                <div class="bg-white p-6 rounded shadow max-w-lg mx-auto mb-6">
+                    <h3 id="kelola-form-title" class="text-xl mb-3">Tambah Personil Baru</h3>
+                    <form id="kelola-form" class="space-y-4">
+                        <input type="hidden" id="kelola-id" />
+                        <div>
+                            <label class="block text-sm">Nama Personil</label>
+                            <input id="kelola-nama" type="text" required class="w-full border px-2 py-1 rounded" />
+                        </div>
+                        <div>
+                            <label class="block text-sm">Divisi</label>
+                            <select id="kelola-divisi" required class="w-full border px-2 py-1 rounded">
+                                <option value="">Pilih Divisi...</option>
+                                <option value="BOT">BOT</option>
+                                <option value="BOD">BOD</option>
+                                <option value="Media dan Konten">Media dan Konten</option>
+                                <option value="Media Sosial">Media Sosial</option>
+                                <option value="Kencleng Offline">Kencleng Offline</option>
+                                <option value="Program dan Pemberdayaan">Program dan Pemberdayaan</option>
+                                <option value="Finance">Finance</option>
+                                <option value="Corsec">Corsec</option>
+                                <option value="Marketing">Marketing</option>
+                                <option value="CRM">CRM</option>
+                                <option value="Partnership">Partnership</option>
+                                <option value="E-Chanel">E-Chanel</option>
+                                <option value="E-Money">E-Money</option>
+                                <option value="DPS">DPS</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm">Target Bulanan (Angka)</label>
+                            <input id="kelola-target" type="number" required class="w-full border px-2 py-1 rounded" />
+                        </div>
+                        <div>
+                            <label class="block text-sm">Persen Rumus (desimal, mis. 0.0012)</label>
+                            <input id="kelola-persen-rumus" type="number" step="0.000001" min="0" max="1" placeholder="Kosong = pakai nilai default" class="w-full border px-2 py-1 rounded" />
+                            <p class="text-xs text-gray-500 mt-1">Isi antara 0 dan 1 (mis. 0.0012 = 0.12%).</p>
+                        </div>
+                        <div class="flex justify-end space-x-2">
+                            <button id="kelola-form-cancel" type="button" class="px-3 py-2 bg-gray-200 rounded hidden">Batal</button>
+                            <button type="submit" class="px-3 py-2 bg-blue-600 text-white rounded">Simpan Data</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Ketentuan -->
+                <div class="bg-white p-4 rounded shadow mb-6">
+                    <h3 class="text-lg font-semibold mb-2">Ketentuan Insentif (BAGIAN / TARGET / % / Nilai)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs">BAGIAN</th>
+                                    <th class="px-4 py-2 text-left text-xs">TARGET</th>
+                                    <th class="px-4 py-2 text-left text-xs">%</th>
+                                    <th class="px-4 py-2 text-left text-xs">Nilai</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ketentuan-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded shadow overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs">Nama Personil</th>
+                                <th class="px-6 py-3 text-left text-xs">Divisi</th>
+                                <th class="px-6 py-3 text-left text-xs">Target Bulanan</th>
+                                <th class="px-6 py-3 text-left text-xs">Persen Rumus</th>
+                                <th class="px-6 py-3 text-center text-xs">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kelola-table-body" class="bg-white divide-y divide-gray-200">
+                            <tr><td colspan="5" class="p-4 text-center text-gray-500">Memuat data personil...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Modal -->
+    <div id="message-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+        <div class="absolute inset-0 bg-gray-700 opacity-60"></div>
+        <div class="bg-white rounded shadow p-6 z-10 max-w-lg w-full">
+            <h3 id="message-modal-title" class="text-lg font-semibold">Pesan</h3>
+            <p id="message-modal-body" class="mt-2 text-sm text-gray-700"></p>
+            <div class="mt-4 text-right">
+                <button id="message-modal-close" class="px-3 py-2 bg-blue-600 text-white rounded">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+<script type="module">
+/* ================= CONFIG ================= */
+const SUPABASE_URL = "https://rutsksrjvhriuyxckxql.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dHNrc3JqdmhyaXV5eGNreHFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjEwOTg4OTEsImV4cCI6MjA3NjY3NDg5MX0.2Fa4l4eMqMOb9LM8IVzfTnCQgoFGMmLguKit4ejhb84";
+const sbClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ============== GLOBALS & DOM REFS ============== */
+let currentUser = null;
+let personilCache = [];
+let perolehanCache = [];
+let divisiCache = new Set();
+let personilListener = null;
+let perolehanListener = null;
+
+const loginEmailEl = document.getElementById('login-email');
+const loginPasswordEl = document.getElementById('login-password');
+const registerEmailEl = document.getElementById('register-email');
+const registerPasswordEl = document.getElementById('register-password');
+
+const authView = document.getElementById('auth-view');
+const appView = document.getElementById('app-view');
+const loginForm = document.getElementById('login-form');
+const registerForm = document.getElementById('register-form');
+const authTitle = document.getElementById('auth-title');
+const toggleAuthMode = document.getElementById('toggle-auth-mode');
+
+const pages = document.querySelectorAll('.page');
+const navLinks = document.querySelectorAll('.nav-link');
+const mobileMenuButton = document.getElementById('mobile-menu-button');
+const mobileMenu = document.getElementById('mobile-menu');
+
+const dashboardContent = document.getElementById('dashboard-content');
+
+const inputForm = document.getElementById('input-form');
+const inputTanggal = document.getElementById('input-tanggal');
+const inputPersonilSelect = document.getElementById('input-personil');
+const infoDivisi = document.getElementById('info-divisi');
+const infoTarget = document.getElementById('info-target');
+const infoInsentif = document.getElementById('info-insentif');
+const inputPerolehan = document.getElementById('input-perolehan');
+const inputId = document.getElementById('input-id');
+
+const kelolaForm = document.getElementById('kelola-form');
+const kelolaId = document.getElementById('kelola-id');
+const kelolaNama = document.getElementById('kelola-nama');
+const kelolaDivisi = document.getElementById('kelola-divisi');
+const kelolaTarget = document.getElementById('kelola-target');
+const kelolaPersenRumus = document.getElementById('kelola-persen-rumus');
+const kelolaFormCancel = document.getElementById('kelola-form-cancel');
+const kelolaTableBody = document.getElementById('kelola-table-body');
+
+const ketentuanTableBody = document.getElementById('ketentuan-table-body');
+
+const filterTglMulai = document.getElementById('filter-tanggal-mulai');
+const filterTglAkhir = document.getElementById('filter-tanggal-akhir');
+const filterPersonil = document.getElementById('filter-personil');
+const filterDivisi = document.getElementById('filter-divisi');
+const filterApplyButton = document.getElementById('filter-apply-button');
+const filterResetButton = document.getElementById('filter-reset-button');
+
+const laporanTableBody = document.getElementById('laporan-table-body');
+const laporanTotal = document.getElementById('laporan-total');
+
+const printDashboardBtn = document.getElementById('print-dashboard-btn');
+const csvDashboardBtn = document.getElementById('csv-dashboard-btn');
+const pdfDashboardBtn = document.getElementById('pdf-dashboard-btn');
+
+const logoutButton = document.getElementById('logout-button');
+const logoutButtonMobile = document.getElementById('logout-button-mobile');
+
+const messageModal = document.getElementById('message-modal');
+const messageModalTitle = document.getElementById('message-modal-title');
+const messageModalBody = document.getElementById('message-modal-body');
+const messageModalClose = document.getElementById('message-modal-close');
+
+/* ============== RULES & LOOKUPS ============== */
+const RUMUS_INSENTIF_BY_NAMA = {
+    "Nurwanti": 0.0012, "Dewi Waci": 0.0030, "Dede Priatna": 0.0080, "Roi Haki": 0.0080,
+    "Nida Fatiha": 0.00040, "Nabilla": 0.00040, "Nova Nursanti": 0.00050, "Muhammad Alqa Tawwaba": 0.00050,
+    "Fasdi Haris": 0.00050, "H. Anthon Budyana": 0.00065, "Jefrizal Helmi": 0.00065, "H. Deni Rahdian": 0.00065,
+    "Ulfa Lutfiah": 0, "Rinaldi": 0, "default": 0
+};
+
+const KETENTUAN_BAGIAN = [
+    { label: "CRM1", target: 500_000_000, percent: 0.001 },
+    { label: "CRM2", target: 170_000_000, percent: 0.0025 },
+    { label: "KENCLENG1", target: 50_000_000, percent: 0.007 },
+    { label: "KENCLENG2", target: 50_000_000, percent: 0.007 },
+    { label: "Medsos", target: 770_000_000, percent: 0.0004 },
+    { label: "Media dan Konten", target: 770_000_000, percent: 0.0004 },
+    { label: "corsec", target: 770_000_000, percent: 0.00042 },
+    { label: "Program", target: 770_000_000, percent: 0.00042 },
+    { label: "Finance", target: 770_000_000, percent: 0.00042 },
+    { label: "BOD1", target: 770_000_000, percent: 0.00073 },
+    { label: "BOD2", target: 770_000_000, percent: 0.00073 },
+    { label: "BOT", target: 770_000_000, percent: 0.00073 },
+    { label: "DPS1", target: 770_000_000, percent: 0.0002 },
+    { label: "DPS2", target: 770_000_000, percent: 0.0002 },
+    { label: "DPS3", target: 770_000_000, percent: 0.0 }
+];
+
+const KETENTUAN_BY_LABEL = {};
+KETENTUAN_BAGIAN.forEach(k => { KETENTUAN_BY_LABEL[String(k.label).toLowerCase()] = k; });
+
+/* ============== UTILITIES ============== */
+function formatRupiah(angka) {
+    const n = Number(angka) || 0;
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
+}
+function escapeHtml(unsafe){ if (unsafe === undefined || unsafe === null) return ''; return String(unsafe).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;').replaceAll('/','&#x2F;'); }
+function showMessage(message, title='Pesan'){ messageModalTitle.textContent = title; messageModalBody.textContent = message; messageModal.classList.remove('hidden'); }
+messageModalClose.addEventListener('click', ()=> messageModal.classList.add('hidden'));
+
+/* ============== CORE: setupDataListeners (HOISTED) ============== */
+async function setupDataListeners() {
+    // stop previous listeners if any
+    try {
+        if (personilListener && typeof personilListener.unsubscribe === 'function') personilListener.unsubscribe();
+        if (perolehanListener && typeof perolehanListener.unsubscribe === 'function') perolehanListener.unsubscribe();
+    } catch(e) { console.warn('Error unsubscribing previous channels', e); }
+
+    // fetch initial data
+    try {
+        const { data: personilData, error: personilError } = await sbClient.from('personil').select('*');
+        if (personilError) throw personilError;
+        const { data: perolehanData, error: perolehanError } = await sbClient.from('perolehan').select('*');
+        if (perolehanError) throw perolehanError;
+
+        personilCache = personilData || [];
+        perolehanCache = perolehanData || [];
+        divisiCache.clear();
+        personilCache.forEach(p => { if (p.divisi) divisiCache.add(p.divisi); });
+
+        renderKetentuanTable();
+        renderKelolaTable();
+        populateInputDropdowns();
+        populateFilterDropdowns();
+        renderDashboard();
+        renderLaporanTable();
+    } catch (err) {
+        console.error("Initial fetch error:", err);
+        showMessage(`Gagal memuat data awal: ${err.message || err}`, "Error");
+    }
+
+    // subscribe realtime - personil
+    personilListener = sbClient.channel('public:personil')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'personil' }, payload => {
+            // payload.eventType may vary; check payload.type or payload.event
+            const ev = payload.eventType || payload.type || payload.event;
+            if (ev === 'INSERT') {
+                if (payload.new) personilCache.push(payload.new);
+            } else if (ev === 'UPDATE') {
+                const idx = personilCache.findIndex(p => String(p.id) === String(payload.new.id));
+                if (idx > -1) personilCache[idx] = payload.new;
+            } else if (ev === 'DELETE') {
+                personilCache = personilCache.filter(p => String(p.id) !== String(payload.old.id));
+            }
+            divisiCache.clear(); personilCache.forEach(p => { if (p.divisi) divisiCache.add(p.divisi); });
+            refreshUI(true);
+        }).subscribe();
+
+    // subscribe realtime - perolehan
+    perolehanListener = sbClient.channel('public:perolehan')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'perolehan' }, payload => {
+            const ev = payload.eventType || payload.type || payload.event;
+            if (ev === 'INSERT') {
+                if (payload.new && String(payload.new.user_id) === String(currentUser?.id)) {
+                    const exists = perolehanCache.find(p => String(p.id) === String(payload.new.id));
+                    if (!exists) perolehanCache.push(payload.new);
+                }
+            } else if (ev === 'UPDATE') {
+                const idx = perolehanCache.findIndex(p => String(p.id) === String(payload.new.id));
+                if (idx > -1) perolehanCache[idx] = payload.new;
+            } else if (ev === 'DELETE') {
+                if (payload.old && String(payload.old.user_id) === String(currentUser?.id)) {
+                    perolehanCache = perolehanCache.filter(p => String(p.id) !== String(payload.old.id));
+                }
+            }
+            refreshUI(false);
+        }).subscribe();
+}
+
+/* ============== cleanup helper ============== */
+function cleanupListeners() {
+    try {
+        if (personilListener && typeof personilListener.unsubscribe === 'function') personilListener.unsubscribe();
+        if (perolehanListener && typeof perolehanListener.unsubscribe === 'function') perolehanListener.unsubscribe();
+    } catch(e){ console.warn('cleanup error', e); }
+    personilListener = null; perolehanListener = null;
+}
+
+/* ============== FILTER, DASHBOARD & RENDER HELPERS ============== */
+function parseDateYMD(s){ if (!s) return null; const d = new Date(s + 'T00:00:00'); return isNaN(d.getTime()) ? null : d; }
+
+function getFilteredLaporanData(){
+    const personilId = filterPersonil.value;
+    const divisi = filterDivisi.value;
+    const tglMulai = parseDateYMD(filterTglMulai.value);
+    const tglAkhir = parseDateYMD(filterTglAkhir.value);
+
+    const joinedData = perolehanCache.map(perolehan => {
+        const personil = personilCache.find(p => String(p.id) === String(perolehan.personil_id));
+        return { ...perolehan, nama: personil ? personil.nama : 'N/A', divisi: personil ? personil.divisi : 'N/A' };
+    });
+
+    const filtered = joinedData.filter(item => {
+        const itemDate = parseDateYMD(item.tanggal);
+        const passStart = !tglMulai || (itemDate && itemDate >= tglMulai);
+        const passEnd = !tglAkhir || (itemDate && itemDate <= tglAkhir);
+        const passPersonil = personilId === 'semua' || String(item.personil_id) === String(personilId);
+        const passDiv = divisi === 'semua' || item.divisi === divisi;
+        return passStart && passEnd && passPersonil && passDiv;
+    });
+
+    filtered.sort((a,b)=> new Date(b.tanggal) - new Date(a.tanggal));
+    return filtered;
+}
+
+function getDashboardData(){
+    const filteredPerolehanData = getFilteredLaporanData();
+    const totalTargetUtamaStatic = personilCache
+        .filter(p => p.divisi === 'CRM' || p.divisi === 'Kencleng Offline')
+        .reduce((sum,p)=> sum + (Number(p.target)||0), 0);
+    const totalPerolehanUtamaBulanIni = filteredPerolehanData
+        .filter(p=> p.divisi === 'CRM' || p.divisi === 'Kencleng Offline')
+        .reduce((sum,p)=> sum + (Number(p.perolehan)||0), 0);
+
+    let personilToShow = [...personilCache];
+    if (filterPersonil.value !== 'semua') personilToShow = personilToShow.filter(p => String(p.id) === String(filterPersonil.value));
+    if (filterDivisi.value !== 'semua') personilToShow = personilToShow.filter(p => p.divisi === filterDivisi.value);
+
+    return personilToShow.map(personil => {
+        const perolehanPersonilIni = filteredPerolehanData.filter(p => String(p.personil_id) === String(personil.id));
+        const totalKumulatif = perolehanPersonilIni.reduce((s,it)=> s + (Number(it.perolehan)||0), 0);
+        const target = Number(personil.target) || 0;
+        let persentase = target > 0 ? (totalKumulatif / target) : 0;
+        const selisih = totalKumulatif - target;
+        let persenDariRumus = 0;
+
+        if (personil.persen_rumus !== undefined && personil.persen_rumus !== null && Number(personil.persen_rumus) > 0) {
+            persenDariRumus = Number(personil.persen_rumus);
+        } else if (RUMUS_INSENTIF_BY_NAMA[personil.nama]) {
+            persenDariRumus = RUMUS_INSENTIF_BY_NAMA[personil.nama];
+        } else {
+            const labelDiv = String(personil.divisi||'').toLowerCase();
+            const labelName = String(personil.nama||'').toLowerCase();
+            if (KETENTUAN_BY_LABEL[labelDiv]) persenDariRumus = KETENTUAN_BY_LABEL[labelDiv].percent;
+            else if (KETENTUAN_BY_LABEL[labelName]) persenDariRumus = KETENTUAN_BY_LABEL[labelName].percent;
+            else persenDariRumus = 0;
+        }
+
+        const isUtama = personil.divisi === 'CRM' || personil.divisi === 'Kencleng Offline';
+        if (isUtama) {
+            const insentifDasar = persenDariRumus * target;
+            let insentifDiterima = 0;
+            let statusInsentif = "Belum Capai Target (60%)";
+            if (persentase >= 0.60) { insentifDiterima = persentase * insentifDasar; statusInsentif = "Insentif Tercapai"; }
+            const selisihText = selisih >= 0 ? `Kelebihan: ${formatRupiah(selisih)}` : `Kekurangan: ${formatRupiah(Math.abs(selisih))}`;
+            return { id: personil.id, nama: personil.nama, divisi: personil.divisi, persentase: Math.min(persentase*100,100), tercapai: totalKumulatif, target, selisih, selisihText, selisihColor: selisih>=0 ? 'text-green-600':'text-red-600', insentifDasar, insentifDiterima, statusInsentif, persenDariRumus };
+        } else {
+            const insentifDasar = persenDariRumus * totalTargetUtamaStatic;
+            const insentifDiterima = persenDariRumus * totalPerolehanUtamaBulanIni;
+            const selisihText = `Base: ${formatRupiah(totalPerolehanUtamaBulanIni)}`;
+            return { id: personil.id, nama: personil.nama, divisi: personil.divisi, persentase:0, tercapai: totalKumulatif, target, selisih, selisihText, selisihColor:'text-gray-500', insentifDasar, insentifDiterima, statusInsentif:'Dihitung (Support)', persenDariRumus };
+        }
+    });
+}
+
+/* ============== RENDER FUNCTIONS ============== */
+function renderKetentuanTable(){
+    if (!ketentuanTableBody) return;
+    ketentuanTableBody.innerHTML = '';
+    KETENTUAN_BAGIAN.forEach(k=>{
+        const nilai = (Number(k.target)||0) * (Number(k.percent)||0);
+        ketentuanTableBody.innerHTML += `<tr>
+            <td class="px-4 py-2 text-sm">${escapeHtml(k.label)}</td>
+            <td class="px-4 py-2 text-sm">${escapeHtml(formatRupiah(k.target))}</td>
+            <td class="px-4 py-2 text-sm">${(k.percent*100).toFixed(3)}%</td>
+            <td class="px-4 py-2 text-sm">${escapeHtml(formatRupiah(nilai))}</td>
+        </tr>`;
+    });
+}
+
+function renderDashboard(){
+    const data = getDashboardData();
+    if (!data || data.length === 0) { dashboardContent.innerHTML = `<p class="col-span-full text-center text-gray-500">Tidak ada data personil sesuai filter.</p>`; return; }
+    dashboardContent.innerHTML = '';
+    data.forEach(d=>{
+        const persentaseText = (d.persentase||0).toFixed(1) + '%';
+        const width = Math.min(Math.max(Number(d.persentase)||0,0),100) + '%';
+        dashboardContent.innerHTML += `
+            <div class="dashboard-card bg-white p-6 rounded shadow space-y-3">
+                <div class="flex justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold">${escapeHtml(d.nama)}</h3>
+                        <p class="text-sm text-gray-500">${escapeHtml(d.divisi)}</p>
+                    </div>
+                    <div class="text-xl font-bold text-blue-600">${escapeHtml(persentaseText)}</div>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5"><div class="bg-blue-500 h-2.5 rounded-full" style="width:${width}"></div></div>
+                <div class="text-sm">
+                    <p class="flex justify-between"><span>Tercapai:</span><span class="font-medium">${escapeHtml(formatRupiah(d.tercapai))}</span></p>
+                    <p class="flex justify-between"><span>Target:</span><span class="font-medium text-gray-600">${escapeHtml(formatRupiah(d.target))}</span></p>
+                    <p class="flex justify-between"><span>Selisih:</span><span class="font-medium ${d.selisih>=0 ? 'text-green-600':'text-red-600'}">${escapeHtml(d.selisihText||'')}</span></p>
+                </div>
+                <hr/>
+                <div class="text-sm">
+                    <p class="flex justify-between"><span>Insentif Dasar:</span><span class="font-medium text-gray-600">${escapeHtml(formatRupiah(d.insentifDasar||0))}</span></p>
+                    <p class="flex justify-between"><span>Status:</span><span class="font-medium ${d.statusInsentif==='Insentif Tercapai' ? 'text-green-600':'text-gray-600'}">${escapeHtml(d.statusInsentif||'')}</span></p>
+                    <p class="flex justify-between mt-1"><span class="font-semibold">Perkiraan Insentif:</span><span class="font-bold text-blue-600">${escapeHtml(formatRupiah(d.insentifDiterima||0))}</span></p>
+                    <p class="text-xs text-gray-500">Persen yang digunakan: ${(d.persenDariRumus||0)*100}%</p>
+                </div>
+            </div>`;
+    });
+}
+
+function renderKelolaTable(){
+    if (!personilCache || personilCache.length === 0) { kelolaTableBody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">Belum ada data personil.</td></tr>`; return; }
+    kelolaTableBody.innerHTML = '';
+    personilCache.forEach(p=>{
+        const persenDb = (p.persen_rumus !== undefined && p.persen_rumus !== null) ? Number(p.persen_rumus) : null;
+        const persenUsed = (persenDb !== null && persenDb > 0) ? persenDb : (RUMUS_INSENTIF_BY_NAMA[p.nama] || KETENTUAN_BY_LABEL[String(p.divisi||'').toLowerCase()]?.percent || KETENTUAN_BY_LABEL[String(p.nama||'').toLowerCase()]?.percent || 0);
+        const persenDisplay = (persenUsed * 100).toFixed(3) + '%';
+        kelolaTableBody.innerHTML += `
+            <tr>
+                <td class="px-6 py-3">${escapeHtml(p.nama)}</td>
+                <td class="px-6 py-3">${escapeHtml(p.divisi)}</td>
+                <td class="px-6 py-3">${escapeHtml(formatRupiah(p.target||0))}</td>
+                <td class="px-6 py-3">${escapeHtml(persenDisplay)}</td>
+                <td class="px-6 py-3 text-center">
+                    <button data-id="${escapeHtml(p.id)}" class="edit-btn text-blue-600">Edit</button>
+                    <button data-id="${escapeHtml(p.id)}" class="delete-btn text-red-600 ml-2">Hapus</button>
+                </td>
+            </tr>`;
+    });
+}
+
+function populateInputDropdowns(){
+    let options = '<option value="">Pilih personil...</option>';
+    personilCache.forEach(p=> options += `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nama)} (${escapeHtml(p.divisi)})</option>`);
+    inputPersonilSelect.innerHTML = options;
+    infoDivisi.textContent='...'; infoTarget.textContent='...'; infoInsentif.textContent='...';
+}
+
+function populateFilterDropdowns(){
+    let personilOptions = '<option value="semua">Semua Personil</option>';
+    personilCache.forEach(p=> personilOptions += `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nama)}</option>`);
+    filterPersonil.innerHTML = personilOptions;
+    let divisiOptions = '<option value="semua">Semua Divisi</option>';
+    divisiCache.forEach(d=> divisiOptions += `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`);
+    filterDivisi.innerHTML = divisiOptions;
+}
+
+function renderLaporanTable(){
+    if (!currentUser) return;
+    const filtered = getFilteredLaporanData();
+    if (!filtered || filtered.length === 0) { laporanTableBody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">Tidak ada data sesuai filter.</td></tr>`; laporanTotal.textContent = formatRupiah(0); return; }
+    laporanTableBody.innerHTML = '';
+    let total = 0;
+    filtered.forEach(item=>{
+        const tgl = new Date(item.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' });
+        total += Number(item.perolehan)||0;
+        let aksi = `<td></td>`;
+        if (currentUser && currentUser.email === 'drahdian@gmail.com') {
+            aksi = `<td class="px-6 py-3 text-center">
+                <button data-id="${escapeHtml(item.id)}" data-tanggal="${escapeHtml(item.tanggal)}" data-perolehan="${escapeHtml(item.perolehan)}" data-personil-id="${escapeHtml(item.personil_id)}" class="edit-perolehan-btn text-blue-600">Edit</button>
+                <button data-id="${escapeHtml(item.id)}" class="delete-perolehan-btn text-red-600 ml-2">Hapus</button>
+            </td>`;
+        }
+        laporanTableBody.innerHTML += `<tr>
+            <td class="px-6 py-3">${escapeHtml(tgl)}</td>
+            <td class="px-6 py-3">${escapeHtml(item.nama)}</td>
+            <td class="px-6 py-3">${escapeHtml(item.divisi)}</td>
+            <td class="px-6 py-3">${escapeHtml(formatRupiah(item.perolehan))}</td>
+            ${aksi}
+        </tr>`;
+    });
+    laporanTotal.textContent = formatRupiah(total);
+}
+
+/* ============== CRUD HANDLERS ============== */
+kelolaForm.addEventListener('submit', async (e)=> {
+    e.preventDefault();
+    if (!currentUser) { showMessage('Silakan login terlebih dahulu.', 'Not Auth'); return; }
+    const id = kelolaId.value;
+    const nama = kelolaNama.value.trim();
+    const divisi = kelolaDivisi.value;
+    const target = Number(kelolaTarget.value) || 0;
+    const persenRaw = kelolaPersenRumus.value;
+    let persen = null;
+    if (persenRaw !== '') {
+        persen = Number(persenRaw);
+        if (Number.isNaN(persen) || persen < 0 || persen > 1) { showMessage('Nilai Persen Rumus harus antara 0 dan 1.', 'Input Tidak Valid'); return; }
+    }
+    const payload = { nama, divisi, target, persen_rumus: persen, user_id: currentUser.id };
+    try {
+        if (id) {
+            const { error } = await sbClient.from('personil').update(payload).eq('id', id);
+            if (error) throw error;
+            showMessage('Data personil berhasil diperbarui.', 'Sukses');
+        } else {
+            const { error } = await sbClient.from('personil').insert(payload);
+            if (error) throw error;
+            showMessage('Data personil baru berhasil disimpan.', 'Sukses');
+        }
+        kelolaForm.reset(); resetKelolaForm();
+        await setupDataListeners();
+        showPage('kelola');
+    } catch(err) {
+        console.error('Error saving personil:', err);
+        showMessage(`Gagal menyimpan data: ${err.message || err}`, 'Error');
+    }
+});
+
+function resetKelolaForm(){ kelolaId.value=''; kelolaForm.reset(); document.getElementById('kelola-form-title').textContent='Tambah Personil Baru'; kelolaFormCancel.classList.add('hidden'); }
+kelolaFormCancel.addEventListener('click', resetKelolaForm);
+
+kelolaTableBody.addEventListener('click', async (e)=>{
+    const t = e.target; const id = t.dataset.id; if (!id) return;
+    if (t.classList.contains('edit-btn')) {
+        const p = personilCache.find(x=> String(x.id) === String(id)); if (!p) return;
+        kelolaId.value = p.id; kelolaNama.value = p.nama; kelolaDivisi.value = p.divisi; kelolaTarget.value = p.target || ''; kelolaPersenRumus.value = (p.persen_rumus !== undefined && p.persen_rumus !== null) ? p.persen_rumus : '';
+        document.getElementById('kelola-form-title').textContent = 'Edit Data Personil'; kelolaFormCancel.classList.remove('hidden'); window.scrollTo(0,0);
+    } else if (t.classList.contains('delete-btn')) {
+        if (!confirm('Hapus personil ini? Semua perolehan terkait juga akan dihapus.')) return;
+        try {
+            const { error } = await sbClient.from('personil').delete().eq('id', id);
+            if (error) throw error;
+            showMessage('Data personil berhasil dihapus.', 'Sukses');
+            await setupDataListeners();
+        } catch(err) { console.error('Error deleting personil:', err); showMessage(`Gagal menghapus data: ${err.message || err}`, 'Error'); }
+    }
+});
+
+laporanTableBody.addEventListener('click', async (e)=>{
+    if (!currentUser || currentUser.email !== 'drahdian@gmail.com') return;
+    const t = e.target; const id = t.dataset.id; if (!id) return;
+    if (t.classList.contains('edit-perolehan-btn')) {
+        inputId.value = id; inputTanggal.value = t.dataset.tanggal; inputPersonilSelect.value = t.dataset.personilId; inputPerolehan.value = t.dataset.perolehan; inputPersonilSelect.dispatchEvent(new Event('change')); showPage('input');
+    } else if (t.classList.contains('delete-perolehan-btn')) {
+        if (!confirm('Hapus perolehan ini?')) return;
+        try {
+            const { error } = await sbClient.from('perolehan').delete().eq('id', id);
+            if (error) throw error;
+            perolehanCache = perolehanCache.filter(p => String(p.id) !== String(id));
+            refreshUI(false); showMessage('Data perolehan berhasil dihapus.', 'Sukses');
+        } catch(err) { console.error('Error deleting perolehan:', err); showMessage(`Gagal menghapus data: ${err.message || err}`, 'Error'); }
+    }
+});
+
+inputPersonilSelect.addEventListener('change', ()=>{
+    const sel = inputPersonilSelect.value;
+    if (!sel) { infoDivisi.textContent='...'; infoTarget.textContent='...'; infoInsentif.textContent='...'; return; }
+    const p = personilCache.find(x=> String(x.id) === String(sel));
+    if (!p) { infoDivisi.textContent='...'; infoTarget.textContent='...'; infoInsentif.textContent='...'; return; }
+    infoDivisi.textContent = p.divisi || '...'; infoTarget.textContent = formatRupiah(p.target || 0);
+    const persenUsed = (p.persen_rumus !== undefined && p.persen_rumus !== null && Number(p.persen_rumus) > 0) ? Number(p.persen_rumus) : (RUMUS_INSENTIF_BY_NAMA[p.nama] || KETENTUAN_BY_LABEL[String(p.divisi||'').toLowerCase()]?.percent || KETENTUAN_BY_LABEL[String(p.nama||'').toLowerCase()]?.percent || 0);
+    infoInsentif.textContent = (persenUsed * 100).toFixed(3) + '%';
+});
+
+inputForm.addEventListener('submit', async (e)=> {
+    e.preventDefault();
+    if (!currentUser) { showMessage('Silakan login terlebih dahulu.','Not Auth'); return; }
+    const idToUpdate = inputId.value;
+    const personil_id = inputPersonilSelect.value;
+    const perolehan = Number(inputPerolehan.value) || 0;
+    const tanggal = inputTanggal.value;
+    if (!personil_id || perolehan <= 0 || !tanggal) { showMessage('Harap isi semua data dengan benar.','Input Tidak Valid'); return; }
+    const payload = { personil_id, perolehan, tanggal, user_id: currentUser.id };
+    try {
+        if (idToUpdate) {
+            const { data, error } = await sbClient.from('perolehan').update(payload).eq('id', idToUpdate).select().single();
+            if (error) throw error;
+            const idx = perolehanCache.findIndex(p => String(p.id) === String(idToUpdate)); if (idx > -1) perolehanCache[idx] = data;
+            showMessage('Data perolehan harian berhasil diperbarui.', 'Sukses');
+        } else {
+            const { data, error } = await sbClient.from('perolehan').insert(payload).select().single();
+            if (error) throw error;
+            perolehanCache.push(data); showMessage('Data perolehan harian berhasil disimpan.', 'Sukses');
+        }
+        inputForm.reset(); inputId.value=''; inputTanggal.valueAsDate = new Date(); infoDivisi.textContent='...'; infoTarget.textContent='...';
+        refreshUI(false); showPage('dashboard');
+    } catch(err){ console.error('Error saving perolehan:', err); showMessage(`Gagal menyimpan data: ${err.message || err}`, 'Error'); }
+});
+
+/* ============== FILTER & EXPORT ============== */
+filterApplyButton.addEventListener('click', ()=>{ renderDashboard(); renderLaporanTable(); });
+filterResetButton.addEventListener('click', ()=>{ filterTglMulai.value=''; filterTglAkhir.value=''; filterPersonil.value='semua'; filterDivisi.value='semua'; renderDashboard(); renderLaporanTable(); });
+
+printDashboardBtn.addEventListener('click', ()=> window.print());
+
+csvDashboardBtn.addEventListener('click', ()=>{
+    const data = getDashboardData(); if (!data || data.length === 0) { showMessage('Tidak ada data untuk diekspor.', 'Info'); return; }
+    let csv = 'Nama,Divisi,Persentase,Tercapai,Target,Insentif Dasar,Perkiraan Insentif\n';
+    data.forEach(it => { csv += `"${it.nama}","${it.divisi}","${(it.persentase||0).toFixed(1)}%","${it.tercapai}","${it.target}","${it.insentifDasar}","${it.insentifDiterima}"\n`; });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'laporan_insentif_dashboard.csv'; a.click(); URL.revokeObjectURL(url);
+});
+
+pdfDashboardBtn.addEventListener('click', ()=>{
+    const data = getDashboardData(); if (!data || data.length === 0) { showMessage('Tidak ada data untuk diekspor.', 'Info'); return; }
+    const { jsPDF } = window.jspdf; const doc = new jsPDF('landscape');
+    doc.setFontSize(16); doc.text('Laporan Insentif Dashboard', 14, 20);
+    const body = data.map(it => [it.nama, it.divisi, (it.persentase||0).toFixed(1) + '%', formatRupiah(it.tercapai), formatRupiah(it.target), formatRupiah(it.insentifDasar), formatRupiah(it.insentifDiterima)]);
+    doc.autoTable({ head:[['Nama','Divisi','%','Tercapai','Target','Insentif Dasar','Perkiraan Insentif']], body, startY:30, theme:'striped' }); doc.save('laporan_insentif_dashboard.pdf');
+});
+
+/* ============== AUTH HANDLERS (fixed) ============== */
+toggleAuthMode.addEventListener('click', (e)=>{ e.preventDefault(); const isLoginVisible = !loginForm.classList.contains('hidden'); if (isLoginVisible) { loginForm.classList.add('hidden'); registerForm.classList.remove('hidden'); authTitle.textContent='Buat akun baru Anda'; toggleAuthMode.textContent='Sudah punya akun? Masuk di sini.'; } else { loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); authTitle.textContent='Masuk ke akun Anda'; toggleAuthMode.textContent='Belum punya akun? Daftar di sini.'; } });
+
+loginForm.addEventListener('submit', async (e)=> {
+    e.preventDefault();
+    const email = (loginEmailEl && loginEmailEl.value) ? loginEmailEl.value.trim() : '';
+    const password = (loginPasswordEl && loginPasswordEl.value) ? loginPasswordEl.value : '';
+    if (!email || !password) { showMessage('Masukkan email dan password.', 'Input Tidak Lengkap'); return; }
+    try {
+        const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+        if (error) { console.error('Sign-in error:', error); showMessage(`Gagal masuk: ${error.message || JSON.stringify(error)}`, 'Error Login'); return; }
+        console.log('Sign-in success:', data); showMessage('Login berhasil. Mengalihkan...', 'Sukses');
+        if (data && data.user) currentUser = data.user;
+    } catch(err) { console.error('Unexpected login error:', err); showMessage(`Terjadi kesalahan saat login: ${err.message || err}`, 'Error'); }
+});
+
+registerForm.addEventListener('submit', async (e)=> {
+    e.preventDefault();
+    const email = (registerEmailEl && registerEmailEl.value) ? registerEmailEl.value.trim() : '';
+    const password = (registerPasswordEl && registerPasswordEl.value) ? registerPasswordEl.value : '';
+    if (!email || !password) { showMessage('Masukkan email dan password untuk mendaftar.', 'Input Tidak Lengkap'); return; }
+    try {
+        const { data, error } = await sbClient.auth.signUp({ email, password });
+        if (error) { console.error('Sign-up error:', error); showMessage(`Gagal mendaftar: ${error.message || JSON.stringify(error)}`, 'Error Register'); return; }
+        console.log('Sign-up success:', data); showMessage('Pendaftaran berhasil! Silakan cek email Anda untuk verifikasi.', 'Sukses');
+    } catch(err) { console.error('Unexpected register error:', err); showMessage(`Terjadi kesalahan saat mendaftar: ${err.message || err}`, 'Error'); }
+});
+
+async function handleLogout(){
+    try { const { error } = await sbClient.auth.signOut(); if (error) throw error; showMessage('Anda telah keluar.', 'Sukses'); } catch(err){ console.error('Logout Error:', err); showMessage(`Gagal keluar: ${err.message || err}`, 'Error'); }
+}
+logoutButton.addEventListener('click', handleLogout);
+logoutButtonMobile.addEventListener('click', handleLogout);
+
+/* ============== SAFE onAuthStateChange ============== */
+sbClient.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+        currentUser = session.user;
+        authView.classList.add('hidden'); appView.classList.remove('hidden'); logoutButton.classList.remove('hidden');
+        if (inputTanggal) inputTanggal.valueAsDate = new Date();
+        if (typeof setupDataListeners === 'function') {
+            setupDataListeners();
+        } else {
+            // safety: wait shortly until function becomes available
+            const waiter = setInterval(()=> {
+                if (typeof setupDataListeners === 'function') {
+                    clearInterval(waiter);
+                    try { setupDataListeners(); } catch(err) { console.error('setupDataListeners failed:', err); }
+                }
+            }, 30);
+        }
+    } else if (event === 'SIGNED_OUT') {
+        currentUser = null;
+        authView.classList.remove('hidden'); appView.classList.add('hidden'); logoutButton.classList.add('hidden');
+        cleanupListeners();
+        personilCache = []; perolehanCache = []; divisiCache.clear();
+    }
+});
+
+/* ============== NAV ============== */
+function showPage(pageId){ pages.forEach(p=> p.classList.remove('active')); const el = document.getElementById(pageId + '-page'); if (el) el.classList.add('active'); document.querySelectorAll('nav .nav-link').forEach(link=>{ if (link.dataset.page === pageId) link.classList.add('font-bold'); else link.classList.remove('font-bold'); }); mobileMenu.classList.add('hidden'); window.scrollTo(0,0); }
+navLinks.forEach(link=> link.addEventListener('click', (e)=>{ e.preventDefault(); showPage(link.dataset.page); }));
+mobileMenuButton.addEventListener('click', ()=> mobileMenu.classList.toggle('hidden'));
+document.querySelectorAll('#mobile-menu .mobile-nav-link').forEach(l => l.addEventListener('click', (e)=>{ e.preventDefault(); showPage(l.dataset.page); }));
+
+/* ============== refresh helper ============== */
+function refreshUI(refreshKelola = true){
+    if (refreshKelola) {
+        divisiCache.clear(); personilCache.forEach(p=> { if (p.divisi) divisiCache.add(p.divisi); });
+        renderKetentuanTable(); renderKelolaTable(); populateInputDropdowns(); populateFilterDropdowns();
+    }
+    renderDashboard(); renderLaporanTable();
+}
+
+/* ============== STARTUP ============== */
+(async function init(){
+    try { if (typeof renderKetentuanTable === 'function') renderKetentuanTable(); } catch(e){ console.warn('renderKetentuanTable not ready', e); }
+    const { data: { session } } = await sbClient.auth.getSession();
+    if (session && session.user) { currentUser = session.user; authView.classList.add('hidden'); appView.classList.remove('hidden'); logoutButton.classList.remove('hidden'); if (inputTanggal) inputTanggal.valueAsDate = new Date(); setupDataListeners(); }
+    else { authView.classList.remove('hidden'); appView.classList.add('hidden'); logoutButton.classList.add('hidden'); }
+})();
+</script>
+
+</body>
+</html>
