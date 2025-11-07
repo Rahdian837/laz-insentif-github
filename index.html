@@ -585,32 +585,57 @@ function renderKetentuanTable(){
 
 function renderDashboard(){
     const data = getDashboardData();
-    if (!data || data.length === 0) { dashboardContent.innerHTML = `<p class="col-span-full text-center text-gray-500">Tidak ada data personil sesuai filter.</p>`; return; }
+    if (!data || data.length === 0) {
+        dashboardContent.innerHTML = `<p class="col-span-full text-center text-gray-500">Tidak ada data personil sesuai filter.</p>`;
+        return;
+    }
     dashboardContent.innerHTML = '';
     data.forEach(d=>{
-        const persentaseText = (d.persentase||0).toFixed(1) + '%';
-        const width = Math.min(Math.max(Number(d.persentase)||0,0),100) + '%';
+        const persentase = Number(d.persentase) || 0;
+        const persentaseText = persentase.toFixed(1) + '%';
+        const width = Math.min(Math.max(persentase, 0), 100) + '%';
+
         dashboardContent.innerHTML += `
             <div class="dashboard-card bg-white p-6 rounded shadow space-y-3">
-                <div class="flex justify-between">
+                <div class="flex justify-between items-start">
                     <div>
-                        <h3 class="text-lg font-semibold">${escapeHtml(d.nama)}</h3>
-                        <p class="text-sm text-gray-500">${escapeHtml(d.divisi)}</p>
+                        <h3 class="text-lg font-semibold">${escapeHtml(d.nama || 'N/A')}</h3>
+                        <p class="text-sm text-gray-500">${escapeHtml(d.divisi || '')}</p>
                     </div>
-                    <div class="text-xl font-bold text-blue-600">${escapeHtml(persentaseText)}</div>
+                    <div class="text-right">
+                        <p class="text-sm text-gray-500">Pencapaian</p>
+                        <p class="text-2xl font-bold">${escapeHtml(persentaseText)}</p>
+                    </div>
                 </div>
-                <div class="w-full bg-gray-200 rounded-full h-2.5"><div class="bg-blue-500 h-2.5 rounded-full" style="width:${width}"></div></div>
-                <div class="text-sm">
-                    <p class="flex justify-between"><span>Tercapai:</span><span class="font-medium">${escapeHtml(formatRupiah(d.tercapai))}</span></p>
-                    <p class="flex justify-between"><span>Target:</span><span class="font-medium text-gray-600">${escapeHtml(formatRupiah(d.target))}</span></p>
-                    <p class="flex justify-between"><span>Selisih:</span><span class="font-medium ${d.selisih>=0 ? 'text-green-600':'text-red-600'}">${escapeHtml(d.selisihText||'')}</span></p>
+
+                <div class="w-full bg-gray-200 rounded h-3 overflow-hidden mt-2">
+                    <div style="width:${width}" class="h-3 bg-green-500"></div>
                 </div>
+
+                <div class="grid grid-cols-2 gap-3 mt-3 text-sm">
+                    <div>
+                        <p class="text-gray-500">Target Bulanan</p>
+                        <p class="font-medium">${escapeHtml(formatRupiah(d.target || 0))}</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">Tercapai</p>
+                        <p class="font-medium">${escapeHtml(formatRupiah(d.tercapai || 0))}</p>
+                    </div>
+
+                    <div>
+                        <p class="text-gray-500">Insentif Dasar</p>
+                        <p class="font-medium">${escapeHtml(formatRupiah(d.insentifDasar || 0))}</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">Perkiraan Insentif</p>
+                        <p class="font-semibold text-blue-600">${escapeHtml(formatRupiah(d.insentifDiterima || 0))}</p>
+                    </div>
+                </div>
+
                 <hr/>
                 <div class="text-sm">
-                    <p class="flex justify-between"><span>Insentif Dasar:</span><span class="font-medium text-gray-600">${escapeHtml(formatRupiah(d.insentifDasar||0))}</span></p>
                     <p class="flex justify-between"><span>Status:</span><span class="font-medium ${d.statusInsentif==='Insentif Tercapai' ? 'text-green-600':'text-gray-600'}">${escapeHtml(d.statusInsentif||'')}</span></p>
-                    <p class="flex justify-between mt-1"><span class="font-semibold">Perkiraan Insentif:</span><span class="font-bold text-blue-600">${escapeHtml(formatRupiah(d.insentifDiterima||0))}</span></p>
-                    <p class="text-xs text-gray-500">Persen yang digunakan: ${(d.persenDariRumus||0)*100}%</p>
+                    <p class="flex justify-between mt-1"><span>Selisih:</span><span class="font-medium ${d.selisih>=0 ? 'text-green-600':'text-red-600'}">${escapeHtml(d.selisihText||'')}</span></p>
                 </div>
             </div>`;
     });
@@ -798,14 +823,42 @@ csvDashboardBtn.addEventListener('click', ()=>{
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'laporan_insentif_dashboard.csv'; a.click(); URL.revokeObjectURL(url);
 });
 
-pdfDashboardBtn.addEventListener('click', ()=>{
-    const data = getDashboardData(); if (!data || data.length === 0) { showMessage('Tidak ada data untuk diekspor.', 'Info'); return; }
-    const { jsPDF } = window.jspdf; const doc = new jsPDF('landscape');
-    doc.setFontSize(16); doc.text('Laporan Insentif Dashboard', 14, 20);
-    const body = data.map(it => [it.nama, it.divisi, (it.persentase||0).toFixed(1) + '%', formatRupiah(it.tercapai), formatRupiah(it.target), formatRupiah(it.insentifDasar), formatRupiah(it.insentifDiterima)]);
-    doc.autoTable({ head:[['Nama','Divisi','%','Tercapai','Target','Insentif Dasar','Perkiraan Insentif']], body, startY:30, theme:'striped' }); doc.save('laporan_insentif_dashboard.pdf');
-});
+pdfDashboardBtn.addEventListener('click', ()=> {
+    const data = getDashboardData();
+    if (!data || data.length === 0) { showMessage('Tidak ada data untuk diekspor.', 'Info'); return; }
 
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('landscape');
+
+    doc.setFontSize(16);
+    doc.text('Laporan Insentif Dashboard', 14, 20);
+
+    const body = data.map(it => [
+        it.nama || '',
+        it.divisi || '',
+        (it.persentase||0).toFixed(1) + '%',
+        formatRupiah(it.tercapai || 0),
+        formatRupiah(it.target || 0),
+        formatRupiah(it.insentifDasar || 0),
+        formatRupiah(it.insentifDiterima || 0),
+    ]);
+
+    doc.autoTable({
+        head:[['Nama','Divisi','%','Tercapai','Target','Insentif Dasar','Perkiraan Insentif']],
+        body,
+        startY:30,
+        theme:'striped',
+        headStyles: { fillColor: [41, 128, 185] }
+    });
+
+    // Hitung total perkiraan insentif dan tambahkan di bawah tabel
+    const totalInsentif = data.reduce((sum, it) => sum + (Number(it.insentifDiterima) || 0), 0);
+    const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 10 : 30;
+    doc.setFontSize(12);
+    doc.text(`Total Perkiraan Insentif: ${formatRupiah(totalInsentif)}`, 14, finalY);
+
+    doc.save('laporan_insentif_dashboard.pdf');
+});
 /* ============== AUTH HANDLERS (fixed) ============== */
 toggleAuthMode.addEventListener('click', (e)=>{ e.preventDefault(); const isLoginVisible = !loginForm.classList.contains('hidden'); if (isLoginVisible) { loginForm.classList.add('hidden'); registerForm.classList.remove('hidden'); authTitle.textContent='Buat akun baru Anda'; toggleAuthMode.textContent='Sudah punya akun? Masuk di sini.'; } else { loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); authTitle.textContent='Masuk ke akun Anda'; toggleAuthMode.textContent='Belum punya akun? Daftar di sini.'; } });
 
